@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>紙魚追蹤・平板端</title>
+<style>
+:root{--lv:#8f9cf5;--ac:#3f55d9;--nv:#2d2d52;--card:#e6e8fb;--ok:#d6f5e3;--no:#ffe0d6}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:var(--nv);overflow:hidden;
+  font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#idle{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;
+  background:#14172b;color:#c9cdf5;font-size:22px;line-height:1.6}
+#idle[hidden]{display:none}
+#panel{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));
+  width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;
+  background:var(--card);border-radius:28px;padding:20px 22px}
+#panel[hidden]{display:none}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+h2 i{font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--nv);color:#fff;font-size:14px}
+p{margin:0 0 8px;font-size:14px;line-height:1.55}
+.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.b{font:inherit;font-size:16px;border:0;border-radius:999px;padding:11px 20px;min-height:46px;background:var(--lv);color:#fff;cursor:pointer}
+.b.sel{background:var(--ac)}
+.b:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ff8a6b;outline-offset:2px}
+input[type=text],input[type=url],select{font:inherit;font-size:16px;padding:10px 14px;border:0;border-radius:16px;background:#fff;color:var(--nv);min-height:46px}
+input.code{width:9.5em;letter-spacing:.18em;text-align:center;font-size:20px}
+input.url{flex:1;min-width:140px}
+label{display:flex;align-items:center;gap:8px;font-size:15px}
+.pill{padding:7px 14px;border-radius:16px;background:#fff;font-size:14px}
+.pill.ok{background:var(--ok)}.pill.no{background:var(--no)}
+.w{border-radius:20px;overflow:hidden;background:#cfd5f5;touch-action:none}
+#pv{display:block;width:100%;height:auto;cursor:crosshair}
+.sw{width:40px;height:40px;border-radius:50%;border:4px solid #fff;background:#fff;flex:none}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--ac)}
+#gear{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));
+  width:56px;height:56px;border-radius:50%;border:0;background:#2d2d52cc;color:#fff;font-size:26px;cursor:pointer;opacity:.5}
+#gear:hover,#gear:focus-visible{opacity:1}
+#gear[hidden]{display:none}
+#dot{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));
+  width:16px;height:16px;border-radius:50%;background:#aab;border:3px solid #fff;opacity:.6}
+#dot.hit{background:#2fbf6f}
+</style>
+</head>
+<body>
+<video id="bg" playsinline loop muted></video>
+<div id="idle"><div>先在設定裡選一支影片，<br>它會當作這個魚缸的背景畫面。</div></div>
+<span id="dot" title="綠燈：找到紙魚"></span>
+
+<section id="panel" aria-label="設定">
+  <h1>紙魚追蹤・平板端</h1>
+  <p>平板顯示影片，同時用鏡頭找透明板上的紙魚，把位置傳給手機上的魚缸日記。</p>
+
+  <h2><i>1</i>影片</h2>
+  <div class="r"><input type="file" id="vf" accept="video/*" aria-label="選擇影片檔"></div>
+  <div class="r"><input class="url" type="url" id="vu" placeholder="或貼上 mp4 直連網址"><button class="b" id="vgo">播放</button></div>
+  <div class="r"><label><input type="checkbox" id="vm" checked> 靜音</label><label><input type="checkbox" id="vl" checked> 循環</label><button class="b" id="fs">全螢幕</button></div>
+
+  <h2><i>2</i>鏡頭與紙魚</h2>
+  <div class="r"><button class="b" id="go">開啟鏡頭</button><select id="cams" hidden aria-label="選擇鏡頭"></select><span class="pill" id="cst" role="status">尚未開始</span></div>
+  <div class="r"><button class="b sel" id="mc">點紙魚選顏色</button><button class="b" id="mr">框出魚缸範圍</button></div>
+  <div class="w"><canvas id="pv" width="320" height="240"></canvas></div>
+  <div class="r"><span class="sw" id="sw" title="追蹤的顏色"></span><label for="tol">顏色寬容度</label><input type="range" id="tol" min="8" max="50"></div>
+  <div class="r"><label><input type="checkbox" id="fx"> 左右反向</label><label><input type="checkbox" id="fy"> 上下反向</label><button class="b" id="rr">重設範圍</button></div>
+  <p>標記請用洋紅或紫色的霧面紙。選顏色時讓影片照常播放，鏡頭才看得到真實的情況。</p>
+
+  <h2><i>3</i>連線到手機</h2>
+  <p>在手機的魚缸日記按 📷，再按「接收平板訊號」，把畫面上的 6 位數代碼輸入這裡。</p>
+  <div class="r"><input class="code" type="text" id="code" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="手機代碼"><button class="b" id="conn">連線</button><span class="pill" id="nst" role="status">未連線</span></div>
+
+  <div class="r"><button class="b" id="hide">收起設定</button></div>
+</section>
+<button id="gear" aria-label="打開設定" hidden>⚙</button>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const KEY='fk2ttrk',PW=320,PH=240;
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
+const cfg=Object.assign({color:null,rgb:null,tol:22,region:{x0:0,y0:0,x1:1,y1:1},flipX:null,flipY:false,code:''},load()||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
+const bg=$('bg'),pv=$('pv'),pc=pv.getContext('2d',{willReadFrequently:true});
+const cam=document.createElement('video');cam.playsInline=true;cam.muted=true;
+let stream=null,mode='color',drag=null,lastImg=null,lastRun=0,lastSend=0,lastMiss=0;
+let peer=null,conn=null,wake=null,retry=0;
+
+function pill(id,t,k){const e=$(id);if(e.dataset.k===t+k)return;e.dataset.k=t+k;e.textContent=t;e.className='pill'+(k?' '+k:'')}
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}
+ return[h,mx?d/mx:0,mx]}
+
+/* ---------- 影片 ---------- */
+function playSrc(url){bg.src=url;bg.muted=$('vm').checked;bg.loop=$('vl').checked;$('idle').hidden=true;bg.play().catch(()=>{})}
+$('vf').onchange=e=>{const f=e.target.files[0];if(f)playSrc(URL.createObjectURL(f))};
+$('vgo').onclick=()=>{const u=$('vu').value.trim();if(u)playSrc(u)};
+$('vm').onchange=e=>{bg.muted=e.target.checked};
+$('vl').onchange=e=>{bg.loop=e.target.checked};
+$('fs').onclick=()=>{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d)};
+
+/* ---------- 鏡頭 ---------- */
+async function listCams(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput'),s=$('cams'),cur=stream&&stream.getVideoTracks()[0].getSettings().deviceId;
+ s.innerHTML='';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'鏡頭 '+(i+1);if(d.deviceId===cur)o.selected=true;s.appendChild(o)});s.hidden=ds.length<2}catch{}}
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('go').textContent='開啟鏡頭';pill('cst','已關閉鏡頭','')}
+async function startCam(id){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pill('cst','這個瀏覽器不能開鏡頭','no');return}
+ if(stream)stopCam();
+ const v={width:{ideal:640},height:{ideal:480}};if(id)v.deviceId={exact:id};else v.facingMode='user';
+ try{stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});cam.srcObject=stream;await cam.play();
+  if(cfg.flipX===null){cfg.flipX=(stream.getVideoTracks()[0].getSettings().facingMode==='user');save();$('fx').checked=cfg.flipX}
+  await listCams();$('go').textContent='關閉鏡頭';pill('cst',cfg.color?'追蹤中':'請在預覽上點一下紙魚','');wl()
+ }catch(e){stream=null;pill('cst','打不開鏡頭，請允許權限','no')}}
+$('go').onclick=()=>stream?stopCam():startCam();
+$('cams').onchange=e=>startCam(e.target.value);
+
+async function wl(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&stream)wl()});
+
+/* ---------- 追蹤並傳送 ---------- */
+function send(o){try{if(conn&&conn.open)conn.send(o)}catch{}}
+function track(now){
+ requestAnimationFrame(track);
+ if(!stream||cam.readyState<2||now-lastRun<40)return;lastRun=now;
+ pc.drawImage(cam,0,0,PW,PH);
+ const d=pc.getImageData(0,0,PW,PH).data;lastImg=d;
+ const c=cfg.color,G=cfg.region;let cx=0,cy=0,hit=false,u=0,v=0;
+ if(c){
+  const sMin=Math.max(.25,c[1]*.5),vMin=Math.max(.2,c[2]*.45);
+  const x0=Math.floor(G.x0*PW),x1=Math.floor(G.x1*PW),y0=Math.floor(G.y0*PH),y1=Math.floor(G.y1*PH);
+  let sx=0,sy=0,n=0;
+  for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){
+   const i=(y*PW+x)*4,[h,s,vv]=rgb2hsv(d[i],d[i+1],d[i+2]);
+   if(s<sMin||vv<vMin)continue;
+   let dh=Math.abs(h-c[0]);if(dh>180)dh=360-dh;
+   if(dh<=cfg.tol){sx+=x;sy+=y;n++}}
+  if(n>=8){
+   hit=true;cx=sx/n;cy=sy/n;
+   u=(cx/PW-G.x0)/(G.x1-G.x0);v=(cy/PH-G.y0)/(G.y1-G.y0);
+   u=Math.min(Math.max(u,0),1);v=Math.min(Math.max(v,0),1);
+   if(cfg.flipX)u=1-u;if(cfg.flipY)v=1-v}
+  pill('cst',hit?'找到紙魚':'找不到紙魚',hit?'ok':'no');
+  $('dot').classList.toggle('hit',hit);
+  if(hit)send({hit:1,x:+u.toFixed(4),y:+v.toFixed(4)});
+  else if(now-lastMiss>250){lastMiss=now;send({hit:0})}
+ }
+ /* 預覽疊圖（設定面板打開時才看得到） */
+ pc.lineWidth=2;pc.strokeStyle='#ff8a6b';pc.setLineDash([6,4]);
+ pc.strokeRect(G.x0*PW,G.y0*PH,(G.x1-G.x0)*PW,(G.y1-G.y0)*PH);pc.setLineDash([]);
+ if(drag&&mode=='region'){pc.strokeStyle='#fff';pc.strokeRect(Math.min(drag.a.x,drag.b.x)*PW,Math.min(drag.a.y,drag.b.y)*PH,Math.abs(drag.a.x-drag.b.x)*PW,Math.abs(drag.a.y-drag.b.y)*PH)}
+ if(hit){pc.lineWidth=3;pc.strokeStyle='#fff';pc.beginPath();pc.arc(cx,cy,14,0,7);pc.stroke();pc.strokeStyle='#3f55d9';pc.lineWidth=2;pc.beginPath();pc.arc(cx,cy,14,0,7);pc.stroke()}
+}
+requestAnimationFrame(track);
+
+/* ---------- 預覽上的操作 ---------- */
+function setMode(m){mode=m;$('mc').classList.toggle('sel',m=='color');$('mr').classList.toggle('sel',m=='region')}
+const pt=e=>{const r=pv.getBoundingClientRect();return{x:Math.min(Math.max((e.clientX-r.left)/r.width,0),1),y:Math.min(Math.max((e.clientY-r.top)/r.height,0),1)}};
+pv.addEventListener('pointerdown',e=>{pv.setPointerCapture(e.pointerId);drag={a:pt(e),b:pt(e)}});
+pv.addEventListener('pointermove',e=>{if(drag)drag.b=pt(e)});
+pv.addEventListener('pointerup',e=>{if(!drag)return;drag.b=pt(e);const{a,b}=drag;drag=null;
+ if(mode=='region'){const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
+  if(x1-x0>.1&&y1-y0>.1){cfg.region={x0,y0,x1,y1};save()}}
+ else if(lastImg){const cx=Math.round(b.x*(PW-1)),cy=Math.round(b.y*(PH-1));let r=0,g=0,bl=0,n=0;
+  for(let y=cy-3;y<=cy+3;y++)for(let x=cx-3;x<=cx+3;x++){if(x<0||y<0||x>=PW||y>=PH)continue;const i=(y*PW+x)*4;r+=lastImg[i];g+=lastImg[i+1];bl+=lastImg[i+2];n++}
+  if(n){r/=n;g/=n;bl/=n;cfg.rgb=[r|0,g|0,bl|0];cfg.color=rgb2hsv(r,g,bl);$('sw').style.background=`rgb(${cfg.rgb})`;save()}}});
+$('mc').onclick=()=>setMode('color');$('mr').onclick=()=>setMode('region');
+$('rr').onclick=()=>{cfg.region={x0:0,y0:0,x1:1,y1:1};save()};
+$('tol').oninput=e=>{cfg.tol=+e.target.value;save()};
+$('fx').onchange=e=>{cfg.flipX=e.target.checked;save()};
+$('fy').onchange=e=>{cfg.flipY=e.target.checked;save()};
+$('tol').value=cfg.tol;$('fx').checked=!!cfg.flipX;$('fy').checked=!!cfg.flipY;$('code').value=cfg.code||'';
+if(cfg.rgb)$('sw').style.background=`rgb(${cfg.rgb})`;
+
+/* ---------- 連線到手機（PeerJS 點對點） ---------- */
+function loadPeer(){return new Promise((ok,no)=>{if(window.Peer)return ok();const us=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];let i=0;const next=()=>{if(i>=us.length)return no();const e=document.createElement('script');e.src=us[i++];e.onload=ok;e.onerror=()=>{e.remove();next()};document.head.appendChild(e)};next()})}
+function dial(c){
+ if(!peer||peer.destroyed)return;
+ try{if(conn)conn.close()}catch{}
+ conn=peer.connect('fishdiary-'+c,{reliable:false,serialization:'json'});
+ conn.on('open',()=>{retry=0;pill('nst','已連線到手機','ok');wl()});
+ conn.on('close',()=>{pill('nst','連線中斷，重新連線中…','no');again(c)});
+ conn.on('error',()=>again(c))}
+function again(c){clearTimeout(again.t);again.t=setTimeout(()=>dial(c),Math.min(8000,2000+retry++*1000))}
+$('conn').onclick=async()=>{
+ const c=$('code').value.trim();
+ if(!/^\d{6}$/.test(c)){pill('nst','請輸入 6 位數代碼','no');return}
+ cfg.code=c;save();pill('nst','連線中…','');
+ try{await loadPeer()}catch{pill('nst','連線元件載入失敗，請確認網路','no');return}
+ try{if(peer)peer.destroy()}catch{}
+ peer=new Peer({debug:0});
+ peer.on('open',()=>dial(c));
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch{}});
+ peer.on('error',e=>{
+  if(e.type=='peer-unavailable'){pill('nst','找不到這組代碼，請確認手機已按「接收平板訊號」','no');again(c)}
+  else pill('nst','連線錯誤：'+e.type,'no')})};
+
+/* ---------- 面板開關 ---------- */
+$('hide').onclick=()=>{$('panel').hidden=true;$('gear').hidden=false};
+$('gear').onclick=()=>{$('panel').hidden=false;$('gear').hidden=true};
+})();
+</script>
+</body>
+</html>

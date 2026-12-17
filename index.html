@@ -156,6 +156,7 @@ button,input,select{font:inherit}
 <button class="tab" id="tab">選單</button>
 <div id="menu"></div><div id="note"></div><button id="trkb" aria-label="紙魚追蹤">📷</button>
 <div id="trkp"><h3>紙魚追蹤</h3><p>鏡頭看著透明板上的紙魚，目前選取的那條魚就會跟著游。紙魚停在景點上 10 秒，也會算「旅行抵達」。</p>
+<div class="trk-r"><button class="pb" id="trkRx">接收平板訊號</button><span class="trk-s" id="trkCode" role="status">未連線</span></div>
 <div class="trk-r"><button class="pb" id="trkGo">開啟鏡頭</button><select id="trkCam" hidden aria-label="選擇鏡頭"></select><span class="trk-s" id="trkSt" role="status">尚未開始</span></div>
 <div class="trk-r"><button class="pb sel" id="trkMc">點紙魚選顏色</button><button class="pb" id="trkMr">框出魚缸範圍</button></div>
 <div class="trk-w"><canvas id="trkPv" width="320" height="240"></canvas></div>
@@ -380,7 +381,7 @@ const cfg=Object.assign({color:null,rgb:null,tol:22,region:{x0:0,y0:0,x1:1,y1:1}
 const saveCfg=()=>S.set(KEY,cfg);
 const video=document.createElement('video');video.playsInline=true;video.muted=true;
 const pv=q('trkPv'),pc=pv.getContext('2d',{willReadFrequently:true});
-let stream=null,mode='color',drag=null,lastImg=null,seen=0,lastRun=0,lastTxt='';
+let stream=null,mode='color',drag=null,lastImg=null,seen=0,lastRun=0,lastTxt='',lastDot=0,remoteOn=false,peer=null,rxConn=null,wake=null,codeTxt='',tries=0;
 const pos={x:.5,y:.5,ok:false};
 const T={on:false,
 drive(f,r){
@@ -399,7 +400,7 @@ function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.mi
  return[h,mx?d/mx:0,mx]}
 
 /* 鏡頭 */
-function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;T.on=false;q('trkb').classList.remove('live','hit');q('trkGo').textContent='開啟鏡頭';status('已關閉鏡頭','')}
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;upd();q('trkGo').textContent='開啟鏡頭';status('已關閉鏡頭','')}
 async function listCams(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput'),s=q('trkCam'),cur=stream&&stream.getVideoTracks()[0].getSettings().deviceId;
  s.innerHTML='';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'鏡頭 '+(i+1);if(d.deviceId===cur)o.selected=true;s.appendChild(o)});s.hidden=ds.length<2}catch{}}
 async function start(id){
@@ -414,6 +415,7 @@ async function start(id){
 /* 每格畫面：找標記顏色的重心 */
 function track(now){
  requestAnimationFrame(track);
+ if(now-lastDot>150){lastDot=now;const h=now-seen<400,b=q('trkb');b.classList.toggle('live',!!stream||remoteOn);b.classList.toggle('hit',h);if(remoteOn)rxPill(h?'平板已連線・找到紙魚':'平板已連線・找不到紙魚',h?'ok':'no')}
  if(!stream||video.readyState<2||now-lastRun<40)return;lastRun=now;
  pc.drawImage(video,0,0,PW,PH);
  const d=pc.getImageData(0,0,PW,PH).data;lastImg=d;
@@ -433,10 +435,9 @@ function track(now){
    u=Math.min(Math.max(u,0),1);v=Math.min(Math.max(v,0),1);
    if(cfg.flipX)u=1-u;if(cfg.flipY)v=1-v;
    if(pos.ok){pos.x+=(u-pos.x)*.5;pos.y+=(v-pos.y)*.5}else{pos.x=u;pos.y=v;pos.ok=true}}
-  T.on=true;
+  upd();
   const f=cf();status(hit?(f?'找到紙魚・帶著 '+f.name:'找到紙魚（還沒有魚）'):'找不到紙魚',hit?'ok':'no')
  }
- q('trkb').classList.toggle('hit',hit);
  /* 預覽疊圖 */
  pc.lineWidth=2;pc.strokeStyle='#ff8a6b';pc.setLineDash([6,4]);
  pc.strokeRect(R0.x0*PW,R0.y0*PH,(R0.x1-R0.x0)*PW,(R0.y1-R0.y0)*PH);pc.setLineDash([]);
@@ -457,10 +458,38 @@ pv.addEventListener('pointerup',e=>{if(!drag)return;drag.b=pt(e);const{a,b}=drag
   for(let y=cy-3;y<=cy+3;y++)for(let x=cx-3;x<=cx+3;x++){if(x<0||y<0||x>=PW||y>=PH)continue;const i=(y*PW+x)*4;r+=lastImg[i];g+=lastImg[i+1];bl+=lastImg[i+2];n++}
   if(n){r/=n;g/=n;bl/=n;cfg.rgb=[r|0,g|0,bl|0];cfg.color=rgb2hsv(r,g,bl);q('trkSw').style.background=`rgb(${cfg.rgb})`;saveCfg()}}});
 
+/* 手機端：接收平板傳來的紙魚位置（PeerJS 點對點連線） */
+function upd(){T.on=remoteOn||!!(stream&&cfg.color)}
+function loadPeer(){return new Promise((ok,no)=>{if(window.Peer)return ok();const us=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];let i=0;const next=()=>{if(i>=us.length)return no();const e=document.createElement('script');e.src=us[i++];e.onload=ok;e.onerror=()=>{e.remove();next()};document.head.appendChild(e)};next()})}
+const rxPill=(t,k)=>{const e=q('trkCode');if(codeTxt===t+k)return;codeTxt=t+k;e.textContent=t;e.className='trk-s'+(k?' '+k:'')};
+function myCode(){let c=S.get('fk2code');if(!c){c=String(100000+Math.floor(Math.random()*900000));S.set('fk2code',c)}return c}
+async function wl(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&(remoteOn||stream))wl()});
+function rxStop(){try{if(rxConn)rxConn.close()}catch{}try{if(peer)peer.destroy()}catch{}peer=null;rxConn=null;remoteOn=false;upd();q('trkRx').textContent='接收平板訊號';rxPill('未連線','')}
+async function rxToggle(){
+ if(peer){rxStop();return}
+ rxPill('準備連線…','');
+ try{await loadPeer()}catch{rxPill('連線元件載入失敗，請確認網路','no');return}
+ tries=0;
+ const open=()=>{const c=myCode(),p=peer=new Peer('fishdiary-'+c,{debug:0});
+  p.on('open',()=>{q('trkRx').textContent='停止接收';rxPill('代碼 '+c+'・等平板連線','')});
+  p.on('connection',cn=>{try{if(rxConn&&rxConn!==cn)rxConn.close()}catch{}rxConn=cn;
+   cn.on('open',()=>{remoteOn=true;upd();wl()});
+   cn.on('data',d=>{if(!d||!d.hit)return;
+    if(pos.ok){pos.x+=(d.x-pos.x)*.6;pos.y+=(d.y-pos.y)*.6}else{pos.x=d.x;pos.y=d.y;pos.ok=true}seen=performance.now()});
+   cn.on('close',()=>{if(rxConn===cn){remoteOn=false;upd();rxPill('代碼 '+c+'・平板斷線，等待重連','no')}})});
+  p.on('disconnected',()=>{try{p.reconnect()}catch{}});
+  p.on('error',e=>{
+   if(e.type=='unavailable-id'){try{p.destroy()}catch{}peer=null;
+    if(++tries<4){rxPill('代碼暫時被占用，重試中…','');setTimeout(()=>{if(!peer)open()},3000)}
+    else{S.set('fk2code',null);tries=0;open()}}
+   else rxPill('連線錯誤：'+e.type,'no')})};
+ open()}
+
 /* 面板按鈕 */
 q('trkb').onclick=()=>q('trkp').classList.toggle('on');
 q('trkClose').onclick=()=>q('trkp').classList.remove('on');
-q('trkGo').onclick=()=>stream?stop():start();
+q('trkGo').onclick=()=>stream?stop():start();q('trkRx').onclick=rxToggle;
 q('trkCam').onchange=e=>start(e.target.value);
 q('trkMc').onclick=()=>setMode('color');q('trkMr').onclick=()=>setMode('region');
 q('trkRr').onclick=()=>{cfg.region={x0:0,y0:0,x1:1,y1:1};saveCfg()};
