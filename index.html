@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>魚缸日記</title>
 <meta name="claude:search" content="連結真實魚缸的小魚陪伴 App，橫式畫面。登入後在主畫面建立多隻小魚，地圖上游動並通知旅行地點，郵箱收土產、魚誌名片與日記、市集換裝與交換、遙控水溫與餵食。水草選單、薰衣草配色。">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#bcd2de">
 <style>
 :root{--bg1:#90aab8;--bg2:#618298;--pk:#cedde2;--rs:#90aab8;--dk:#90aab8;--nv:#2b3f4c;--lv:#618298;--ac:#618298;--tx:#2b3f4c;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tx:#2b3f4c}}
@@ -54,7 +55,7 @@ button,input,select{font:inherit}
 .fr{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:2px solid #90aab8}
 .pb{background:var(--lv);border:0;color:#fff;border-radius:20px;padding:12px 24px;cursor:pointer}
 
-:root{padding:0!important}html,body{background:#000}
+:root{padding:0!important}html,body{background:#bcd2de;position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:#000}
 .pg{background:#d9d9d9}.top{color:#222}
 #auth img{filter:drop-shadow(0 4px 6px #0003)}
@@ -439,7 +440,9 @@ button,input,select{font:inherit}
 <div id="fm"><div id="fbw"><div id="fb"></div><button class="cx" id="fx" aria-label="關閉" style="right:-40px;top:-58px;width:100px;height:100px"></button></div></div><div id="bye"><div><h3 id="byeT"></h3><p id="byeP"></p><div class="byb"><button class="pb" id="byeN" style="background:#90aab8">再想想</button><button class="pb" id="byeY">說再見</button></div></div></div><div id="rn"><div><h3>修改魚的名字</h3><input id="rnI" maxlength="12" placeholder="魚的名字"><div class="byb"><button class="pb" id="rnN" style="background:#90aab8">取消</button><button class="pb" id="rnY">儲存</button></div></div></div><div id="svw"><div><div id="svI"></div><div id="svN"></div></div></div><div id="lgo"><div><h3>確定要登出嗎？</h3><div class="byb"><button class="pb" id="lgN" style="background:#90aab8">再想想</button><button class="pb" id="lgY">登出</button></div></div></div><div id="bye2"><div><h3 id="bye2T"></h3><button class="pb" id="bye2ok">好</button></div></div><div id="tut"><div id="tsp"></div><div id="tbub"><div id="ttx"></div><div id="tbs"><button id="tskip">略過</button><button id="tnext">下一步</button></div></div></div><div id="an"><span id="as"></span></div>
 </div><script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080);$('#stage').style.transform=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-1080*k)/2}px) scale(${k})`}addEventListener('resize',fit);fit();
+function fit(){const vv=window.visualViewport,W=Math.round((vv&&vv.width)||innerWidth),H=Math.round((vv&&vv.height)||innerHeight),k=Math.min(W/1920,H/1080);$('#stage').style.transform=`translate(${(W-1920*k)/2}px,${(H-1080*k)/2}px) scale(${k})`}
+addEventListener('resize',fit);addEventListener('orientationchange',()=>{fit();setTimeout(fit,150);setTimeout(fit,500)});if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();setTimeout(fit,100);setTimeout(fit,600);addEventListener('load',fit);
+document.addEventListener('pointerdown',()=>{try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen&&matchMedia('(pointer:coarse)').matches){document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}}catch(e){}},{once:true,capture:true});
 const S={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 let db=S.get('fk2')||{users:{},cur:null},U=null;const save=()=>S.set('fk2',db);
 const hs=s=>{let x=5381;for(const c of s)x=(x*33)^c.charCodeAt(0);return ''+(x>>>0)};
@@ -618,7 +621,7 @@ $('#pall').onclick=()=>{if(!U.mail.length)return;const f=cf();let na=0,ns=0;U.ma
 function rMail2(){$$('#mg .sq').forEach(q=>q.classList.toggle('s',+q.dataset.i==sel))}
 // log
 let dsel=null;
-function rLog(){if(!U.fishes.length){$('#cl').innerHTML='<div class="card">還沒有魚，請回主畫面建立</div>';$('#dl').innerHTML='';return}
+function rLog(){if(!U.fishes.length){$('#cl').innerHTML='<div class="card" style="font-size:44px">還沒有魚，請回主畫面建立</div>';$('#dl').innerHTML='';return}
 $('#cl').innerHTML=U.fishes.map(f=>`<div class="card${f.id==U.sel?' sl':''}" data-fc="${f.id}" style="background-image:url('${IM['card'+spOf(f)]}')"><div class="ci"><div class="tl" style="left:345px;top:166px;font-size:68px">Lv.</div><div class="tl" style="left:80px;top:318px;font-size:58px">個性:</div><div class="tl" style="left:80px;top:404px;font-size:58px">生日:</div><div class="nm">${f.name}</div><button class="ren" data-rn="${f.id}" aria-label="編輯名字"><svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M3 21l1.2-5L16.5 3.7a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8 19.8z" fill="#fff" stroke="#2b3f4c" stroke-width="1.6" stroke-linejoin="round"/><path d="M14.5 5.8l3.7 3.7" stroke="#2b3f4c" stroke-width="1.6"/></svg></button><div class="lv">${lvl(f)}　第 ${days(f)} 天</div><div class="pe">${f.tags.join('、')}</div><div class="bd">${new Date(f.born).toLocaleDateString('zh-TW')}</div></div></div>`).join('');
 const cl=$('#cl');$$('#cl .ci .nm').forEach(e=>{const P=(k,v)=>e.style.setProperty(k,v,'important'),cx=document.createElement('canvas').getContext('2d'),ff=getComputedStyle(e).fontFamily,W=z=>{cx.font=z+'px '+ff;return cx.measureText(e.textContent).width};let z=84;while(z>44&&W(z)>470)z-=2;if(W(z)<=470){P('font-size',z+'px');P('top',(44+(84-z)*.55)+'px')}else{z=44;while(z>26&&Math.ceil([...e.textContent].length/Math.max(1,Math.floor(474/z)))*z*1.1>124)z-=2;P('font-size',z+'px');P('top','48px');P('white-space','normal');P('width','474px');P('line-height','1.1');P('overflow-wrap','anywhere')}});cl.onscroll=()=>{$('#sbar').style.display=U.fishes.length>1?'block':'none';const m=cl.scrollHeight-cl.clientHeight;$('#sbar i').style.top=(m>0?cl.scrollTop/m*(520-150):0)+'px'};cl.onscroll();
 const posRen=()=>$$('#cl .ci').forEach(ci=>{const n=ci.querySelector('.nm'),b=ci.querySelector('.ren');if(!n||!b)return;const r=document.createRange();r.selectNodeContents(n);const rs=r.getClientRects(),last=rs[rs.length-1],c=ci.getBoundingClientRect(),k=c.width/860;if(!last)return;const sz=Math.min(80,Math.max(44,last.height/k*.8));b.style.width=b.style.height=sz+'px';b.style.left=((last.right-c.left)/k+14)+'px';b.style.top=((last.top+last.height/2-c.top)/k-sz/2-last.height/k*.08)+'px'});
@@ -692,7 +695,7 @@ $('#feed').onclick=()=>{U.lastFeed=Date.now();const f=cf();if(f)diary(f,'自動�
 for(let i=0;i<10;i++){const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',700+Math.random()*500);c.setAttribute('cy',20);c.setAttribute('r',9);c.setAttribute('fill','#ffb703');c.innerHTML=`<animate attributeName="cy" from="20" to="${850+Math.random()*150}" dur="${2+Math.random()}s" begin="${i*.15}s" fill="freeze"/>`;$('#w').appendChild(c);setTimeout(()=>c.remove(),6000)}note('🍤 已餵食')};
 // fish manager
 let nc=0;
-function fmod(){const b=$('#fb');b.innerHTML=`<h3 style="margin:0 0 12px">我的魚</h3>${U.fishes.map(f=>`<div class="fr"><span>${f.name} ・Lv.${lvl(f)} ・${szNow(f).toFixed(1)}公分</span><span><button class="pb" data-s="${f.id}">${f.id==U.sel?'目前':'選擇'}</button> <button class="pb" style="background:#90aab8" data-x="${f.id}">再見</button></span></div>`).join('')||'<p>還沒有魚，建立第一隻吧！</p>'}
+function fmod(){const b=$('#fb');b.innerHTML=`<h3 style="margin:0 0 12px">我的魚</h3>${U.fishes.map(f=>`<div class="fr"><span>${f.name} ・Lv.${lvl(f)} ・${szNow(f).toFixed(1)}公分</span><span><button class="pb" data-s="${f.id}">${f.id==U.sel?'目前':'選擇'}</button> <button class="pb" style="background:#90aab8" data-x="${f.id}">再見</button></span></div>`).join('')||'<p style="font-size:44px;font-weight:bold;margin:30px 0;text-align:center">還沒有魚，建立第一隻吧！</p>'}
 <h3 style="margin:24px 0 8px">＋ 新增魚</h3><input id="fn" placeholder="魚的名字"><label style="font-size:24px">魚的大小：<b id="fsv">${nsz}</b> 公分（會在魚缸裡慢慢長大）</label><div id="fpv"><img id="fpi" src="${IM['fish'+nc]}" style="width:${Math.round(115*sc2(nsz))}px"></div><input id="fsz" type="range" min="1" max="15" step="0.5" value="${nsz}" style="width:100%;padding:0"><label style="font-size:24px">生日（到家日）</label><input id="fd" type="date" value="${new Date().toISOString().slice(0,10)}"><div>${[0,1,2].map(i=>`<img class="spc${nc==i?' s':''}" data-c="${i}" src="${IM['fish'+i]}">`).join('')}</div><button class="pb" id="fc" style="width:100%;margin-top:12px">建立</button><button class="pb" id="lo" style="width:100%;margin-top:40px;background:#90aab8">登出</button>`;
 $('#fm').classList.add('on');
 $$('[data-s]').forEach(e=>e.onclick=()=>{U.sel=+e.dataset.s;save();stats();fmod()});
@@ -723,7 +726,7 @@ function tutA(){U.tutA=1;save();tutRun([{sel:'#lvb',text:'歡迎來到 <b>Fintou
 function tutB(f){U.tutB=1;save();const r=R[f.id];tutRun([
 {follow:1,rect:()=>{const e=r&&r.b?r.b:null;if(!e)return{x:830,y:170,w:260,h:180};const b=e.getBoundingClientRect(),g=$('#stage').getBoundingClientRect(),k=g.width/1920,w=Math.max(b.width/k,150),h=Math.max(b.height/k,110);return{x:(b.left+b.width/2-g.left)/k-w/2,y:(b.top+b.height/2-g.top)/k-h/2,w,h}},text:'魚來到魚缸囉！<br>在主畫面<b>點一下魚</b>，畫面會放大並跟著牠游。'},
 {rect:()=>({x:700,y:300,w:520,h:420}),text:'想看魚去了哪？<br>點地圖上的<b>地點</b>可以放大查看。'},
-{text:'放大檢視後，<b>點一下畫面的空白處</b>就能取消檢視，回到完整地圖。'},{sel:'#lvb',text:'點<b>等級牌</b>可以再新增魚、切換或說掰掰。'},
+{text:'放大檢視後，<b>點一下畫面的空白處</b>就能取消檢視，回到完整地圖。'},{sel:'#lvb',text:'點<b>等級牌</b>可以再新增魚、切換或說再見。'},
 {sel:'#menu',pos:'left',pre:()=>$('#menu').classList.add('on'),text:'<b>選單</b>裡有郵箱、魚誌、市集、遙控，最下面的相機是連接平板。'}
 ],()=>{})}
 
