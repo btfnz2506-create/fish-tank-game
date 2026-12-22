@@ -56,12 +56,14 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--ac)}
   <h2><i>1</i>影片</h2>
   <div class="r"><input type="file" id="vf" accept="video/*" aria-label="選擇影片檔"></div>
   <div class="r"><input class="url" type="url" id="vu" placeholder="或貼上 mp4 直連網址"><button class="b" id="vgo">播放</button></div>
+  <div class="r"><label for="dim">影片亮度</label><input type="range" id="dim" min="20" max="100"></div>
   <div class="r"><label><input type="checkbox" id="vm" checked> 靜音</label><label><input type="checkbox" id="vl" checked> 循環</label><button class="b" id="fs">全螢幕</button></div>
 
   <h2><i>2</i>鏡頭與紙魚</h2>
   <div class="r"><button class="b" id="go">開啟鏡頭</button><select id="cams" hidden aria-label="選擇鏡頭"></select><span class="pill" id="cst" role="status">尚未開始</span></div>
   <div class="r"><button class="b sel" id="mc">點紙魚選顏色</button><button class="b" id="mr">框出魚缸範圍</button></div>
   <div class="w"><canvas id="pv" width="320" height="240"></canvas></div>
+  <div class="r"><button class="b" id="rcal">校正反光</button><button class="b" id="rclr">清除</button><span class="pill" id="rst" role="status">尚未校正</span></div>
   <div class="r"><span class="sw" id="sw" title="追蹤的顏色"></span><label for="tol">顏色寬容度</label><input type="range" id="tol" min="8" max="50"></div>
   <div class="r"><label><input type="checkbox" id="fx"> 左右反向</label><label><input type="checkbox" id="fy"> 上下反向</label><button class="b" id="rr">重設範圍</button></div>
   <p>標記請用洋紅或紫色的霧面紙。選顏色時讓影片照常播放，鏡頭才看得到真實的情況。</p>
@@ -79,7 +81,7 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--ac)}
 const $=id=>document.getElementById(id);
 const KEY='fk2ttrk',PW=320,PH=240;
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
-const cfg=Object.assign({color:null,rgb:null,tol:22,region:{x0:0,y0:0,x1:1,y1:1},flipX:null,flipY:false,code:''},load()||{});
+const cfg=Object.assign({color:null,rgb:null,tol:22,region:{x0:0,y0:0,x1:1,y1:1},flipX:null,flipY:false,dim:100,code:''},load()||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 const bg=$('bg'),pv=$('pv'),pc=pv.getContext('2d',{willReadFrequently:true});
 const cam=document.createElement('video');cam.playsInline=true;cam.muted=true;
@@ -119,6 +121,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 
 /* ---------- 追蹤並傳送 ---------- */
 function send(o){try{if(conn&&conn.open)conn.send(o)}catch{}}
+let lastU=0,lastV=0,lastT=0;const mask=new Map();let cal=false,calT0=0,calPrev=0;
+function endCal(){cal=false;let n=0;mask.forEach(v=>n+=v.size);pill('rst',n?`已記住 ${n} 個反光點`:'沒有偵測到反光',n?'ok':'');$('rcal').textContent='校正反光'}
 function track(now){
  requestAnimationFrame(track);
  if(!stream||cam.readyState<2||now-lastRun<40)return;lastRun=now;
@@ -128,20 +132,24 @@ function track(now){
  if(c){
   const sMin=Math.max(.25,c[1]*.5),vMin=Math.max(.2,c[2]*.45);
   const x0=Math.floor(G.x0*PW),x1=Math.floor(G.x1*PW),y0=Math.floor(G.y0*PH),y1=Math.floor(G.y1*PH);
-  let sx=0,sy=0,n=0;
+  let sx=0,sy=0,n=0;const PX=[],PY=[],bk=Math.floor((bg.currentTime||0)*4);
   for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){
    const i=(y*PW+x)*4,[h,s,vv]=rgb2hsv(d[i],d[i+1],d[i+2]);
    if(s<sMin||vv<vMin)continue;
    let dh=Math.abs(h-c[0]);if(dh>180)dh=360-dh;
-   if(dh<=cfg.tol){sx+=x;sy+=y;n++}}
+   if(dh<=cfg.tol){const ci=(y>>3)*40+(x>>3);const sv=s*vv;if(cal){let M=mask.get(ci);if(!M)mask.set(ci,M=new Map());M.set(bk,Math.max(M.get(bk)||0,sv))}else if(mask.size){const M=mask.get(ci);if(M){const lim=Math.max(M.get(bk)||0,M.get(bk-1)||0,M.get(bk+1)||0);if(lim&&sv<=lim*1.12)continue}}PX.push(x);PY.push(y)}}
+  if(PX.length>=8){const mid=a=>{const b=a.slice().sort((p,q)=>p-q);return b[b.length>>1]},mx=mid(PX),my=mid(PY),R=PW*.12;for(let k=0;k<PX.length;k++){if(Math.abs(PX[k]-mx)<=R&&Math.abs(PY[k]-my)<=R){sx+=PX[k];sy+=PY[k];n++}}}
   if(n>=8){
    hit=true;cx=sx/n;cy=sy/n;
    u=(cx/PW-G.x0)/(G.x1-G.x0);v=(cy/PH-G.y0)/(G.y1-G.y0);
    u=Math.min(Math.max(u,0),1);v=Math.min(Math.max(v,0),1);
    if(cfg.flipX)u=1-u;if(cfg.flipY)v=1-v}
+  if(cal){const t=bg.currentTime||0,el=now-calT0,moving=!bg.paused&&bg.duration>0&&isFinite(bg.duration);hit=false;
+   pill('rst','校正中…請先拿走紙魚',''); if(moving?(el>2000&&t<calPrev-.5)||el>180000:el>8000)endCal();calPrev=t}
   pill('cst',hit?'找到紙魚':'找不到紙魚',hit?'ok':'no');
   $('dot').classList.toggle('hit',hit);
-  if(hit)send({hit:1,x:+u.toFixed(4),y:+v.toFixed(4)});
+  if(hit){lastU=u;lastV=v;lastT=now}
+  if(cal){}else if(!hit&&now-lastT<700&&lastT)send({hit:1,x:+lastU.toFixed(4),y:+lastV.toFixed(4)});else if(hit)send({hit:1,x:+u.toFixed(4),y:+v.toFixed(4)});
   else if(now-lastMiss>250){lastMiss=now;send({hit:0})}
  }
  /* 預覽疊圖（設定面板打開時才看得到） */
@@ -165,6 +173,10 @@ pv.addEventListener('pointerup',e=>{if(!drag)return;drag.b=pt(e);const{a,b}=drag
   if(n){r/=n;g/=n;bl/=n;cfg.rgb=[r|0,g|0,bl|0];cfg.color=rgb2hsv(r,g,bl);$('sw').style.background=`rgb(${cfg.rgb})`;save()}}});
 $('mc').onclick=()=>setMode('color');$('mr').onclick=()=>setMode('region');
 $('rr').onclick=()=>{cfg.region={x0:0,y0:0,x1:1,y1:1};save()};
+$('dim').oninput=e=>{cfg.dim=+e.target.value;applyDim();save()};
+const applyDim=()=>{bg.style.filter=cfg.dim<100?`brightness(${cfg.dim/100})`:''};$('dim').value=cfg.dim;applyDim();
+$('rcal').onclick=()=>{if(cal){endCal();return}if(!stream||!cfg.color){pill('rst','請先開鏡頭並選紙魚顏色','no');return}mask.clear();cal=true;calT0=performance.now();calPrev=bg.currentTime||0;$('rcal').textContent='停止校正'};
+$('rclr').onclick=()=>{mask.clear();cal=false;$('rcal').textContent='校正反光';pill('rst','已清除','')};
 $('tol').oninput=e=>{cfg.tol=+e.target.value;save()};
 $('fx').onchange=e=>{cfg.flipX=e.target.checked;save()};
 $('fy').onchange=e=>{cfg.flipY=e.target.checked;save()};
