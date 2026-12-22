@@ -97,7 +97,7 @@ $('vf').onchange=e=>{const f=e.target.files[0];if(f)playSrc(URL.createObjectURL(
 $('vgo').onclick=()=>{const u=$('vu').value.trim();if(u)playSrc(u)};
 $('vm').onchange=e=>{bg.muted=e.target.checked};
 $('vl').onchange=e=>{bg.loop=e.target.checked};
-$('fs').onclick=()=>{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d)};
+const goFs=()=>{if(document.fullscreenElement||document.webkitFullscreenElement)return;const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f)try{const r=f.call(d);if(r&&r.catch)r.catch(()=>{})}catch(e){}};$('fs').onclick=goFs;addEventListener('pointerdown',goFs,{once:true});
 
 /* ---------- 鏡頭 ---------- */
 async function listCams(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput'),s=$('cams'),cur=stream&&stream.getVideoTracks()[0].getSettings().deviceId;
@@ -111,7 +111,7 @@ async function startCam(id){
   if(cfg.flipX===null){cfg.flipX=(stream.getVideoTracks()[0].getSettings().facingMode==='user');save();$('fx').checked=cfg.flipX}
   await listCams();$('go').textContent='關閉鏡頭';pill('cst',cfg.color?'追蹤中':'請在預覽上點一下紙魚','');wl()
  }catch(e){stream=null;pill('cst','打不開鏡頭，請允許權限','no')}}
-$('go').onclick=()=>stream?stopCam():startCam();
+$('go').onclick=()=>{goFs();stream?stopCam():startCam()};
 $('cams').onchange=e=>startCam(e.target.value);
 
 async function wl(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch{}}
