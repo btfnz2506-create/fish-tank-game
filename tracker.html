@@ -126,13 +126,17 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 /* ---------- 追蹤並傳送 ---------- */
 function send(o){try{if(conn&&conn.open)conn.send(o)}catch{}}
 let zA=0,lastU=0,lastV=0,lastT=0;/* ---------- 魚叫聲（WebAudio 合成泡泡聲） ---------- */
-let ac=null,wasHit=false,nextRnd=0;
-function actx(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume()}catch{}return ac}
-function blub(t0,f0,f1,dur,g){const a=ac,o=a.createOscillator(),e=a.createGain();o.type='sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.8);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.012);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(a.destination);o.start(t0);o.stop(t0+dur+.02)}
-function fishCall(kind){if(!cfg.snd)return;const a=actx();if(!a)return;const v=cfg.vol/100*.5,t=a.currentTime+.02,r=()=>.85+Math.random()*.4;
- if(kind=='hi'){blub(t,380*r(),980*r(),.11,v);blub(t+.14,480*r(),1250*r(),.1,v*.8)}
- else if(kind=='rnd'){blub(t,300*r(),820*r(),.12,Math.min(v*1.6,.9));blub(t+.15,380*r(),1000*r(),.1,Math.min(v*1.3,.8))}
- else{const n=2+(Math.random()*2|0);for(let i=0;i<n;i++)blub(t+i*.13,(330+i*60)*r(),(900+i*90)*r(),.1,v)}}
+let ac=null,mst=null,wasHit=false,nextRnd=0;
+function actx(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const g=ac.createGain(),c=ac.createDynamicsCompressor();g.gain.value=2.6;c.threshold.value=-14;c.ratio.value=8;g.connect(c).connect(ac.destination);mst=g}if(ac.state=='suspended')ac.resume()}catch{}return ac}
+function blub(t0,f0,f1,dur,g,type){const a=ac,o=a.createOscillator(),e=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.8);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.01);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(mst);o.start(t0);o.stop(t0+dur+.02)}
+function chirp(t0,f0,f1,dur,g){const a=ac,o=a.createOscillator(),e=a.createGain(),l=a.createOscillator(),lg=a.createGain();o.type='triangle';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.5);o.frequency.exponentialRampToValueAtTime(f0*1.1,t0+dur);l.frequency.value=28;lg.gain.value=f0*.06;l.connect(lg).connect(o.frequency);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.015);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(mst);o.start(t0);l.start(t0);o.stop(t0+dur+.02);l.stop(t0+dur+.02)}
+function fishCall(kind){if(!cfg.snd)return;const a=actx();if(!a)return;const v=cfg.vol/100*.5,t=a.currentTime+.02,r=()=>.94+Math.random()*.12,P=[523,587,659,784,880,1047,1175,1319],pk=n=>P[Math.min(P.length-1,n)]*r();
+ if(kind=='hi'){const b=Math.random()*2|0;for(let i=0;i<4;i++)blub(t+i*.085,pk(b+i),pk(b+i)*1.7,.09,v,'sine');chirp(t+.4,900*r(),1700*r(),.18,v*.9)}
+ else if(kind=='rnd'){const m=Math.random()*3|0;
+  if(m==0){const b=Math.random()*3|0;for(let i=0;i<5;i++)blub(t+i*.09,pk(b+i),pk(b+i)*1.6,.085,v*1.1,'sine')}
+  else if(m==1){chirp(t,800*r(),1900*r(),.2,v);chirp(t+.26,1000*r(),2200*r(),.2,v)}
+  else{blub(t,pk(5),pk(5)*1.5,.06,v,'triangle');blub(t+.1,pk(7),pk(7)*1.4,.06,v,'triangle');blub(t+.22,pk(3),pk(3)*2,.14,v,'sine')}}
+ else{for(let i=0;i<3;i++)blub(t+i*.1,pk(2+i*2),pk(2+i*2)*1.7,.09,v,'sine');chirp(t+.34,1000*r(),2000*r(),.16,v*.9)}}
 const mask=new Map();let cal=false,calT0=0,calPrev=0;
 function endCal(){cal=false;let n=0;mask.forEach(v=>n+=v.size);pill('rst',n?`已記住 ${n} 個反光點`:'沒有偵測到反光',n?'ok':'');$('rcal').textContent='校正反光'}
 function track(now){
