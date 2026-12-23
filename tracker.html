@@ -61,7 +61,8 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--ac)}
 
   <h2><i>♪</i>魚叫聲</h2>
   <div class="r"><label><input type="checkbox" id="fe"> 開啟</label><label for="fv">音量</label><input type="range" id="fv" min="10" max="100"><button class="b" id="ft">叫一聲</button></div>
-  <p style="font-size:12px;opacity:.7;margin:2px 0 8px">紙魚被找到時會叫一聲，追蹤時每隔 6 到 14 秒偶爾冒泡。</p>
+  <div class="r"><input type="file" id="fsf" accept="audio/*" multiple aria-label="選擇叫聲檔案"><button class="b" id="frec">錄音</button><button class="b" id="fclr">清除自訂</button><span class="pill" id="fst" role="status">使用內建聲音</span></div>
+  <p style="font-size:12px;opacity:.7;margin:2px 0 8px">紙魚被找到時會叫一聲，追蹤時每隔 6 到 14 秒偶爾冒泡。可上傳音檔或錄音當叫聲（最多 6 個，會隨機播放）。</p>
 
   <h2><i>2</i>鏡頭與紙魚</h2>
   <div class="r"><button class="b" id="go">開啟鏡頭</button><select id="cams" hidden aria-label="選擇鏡頭"></select><span class="pill" id="cst" role="status">尚未開始</span></div>
@@ -126,17 +127,22 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 /* ---------- 追蹤並傳送 ---------- */
 function send(o){try{if(conn&&conn.open)conn.send(o)}catch{}}
 let zA=0,lastU=0,lastV=0,lastT=0;/* ---------- 魚叫聲（WebAudio 合成泡泡聲） ---------- */
-let ac=null,mst=null,wasHit=false,nextRnd=0;
-function actx(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const g=ac.createGain(),c=ac.createDynamicsCompressor();g.gain.value=2.6;c.threshold.value=-14;c.ratio.value=8;g.connect(c).connect(ac.destination);mst=g}if(ac.state=='suspended')ac.resume()}catch{}return ac}
-function blub(t0,f0,f1,dur,g,type){const a=ac,o=a.createOscillator(),e=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.8);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.01);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(mst);o.start(t0);o.stop(t0+dur+.02)}
-function chirp(t0,f0,f1,dur,g){const a=ac,o=a.createOscillator(),e=a.createGain(),l=a.createOscillator(),lg=a.createGain();o.type='triangle';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.5);o.frequency.exponentialRampToValueAtTime(f0*1.1,t0+dur);l.frequency.value=28;lg.gain.value=f0*.06;l.connect(lg).connect(o.frequency);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.015);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(mst);o.start(t0);l.start(t0);o.stop(t0+dur+.02);l.stop(t0+dur+.02)}
-function fishCall(kind){if(!cfg.snd)return;const a=actx();if(!a)return;const v=cfg.vol/100*.5,t=a.currentTime+.02,r=()=>.94+Math.random()*.12,P=[523,587,659,784,880,1047,1175,1319],pk=n=>P[Math.min(P.length-1,n)]*r();
- if(kind=='hi'){const b=Math.random()*2|0;for(let i=0;i<4;i++)blub(t+i*.085,pk(b+i),pk(b+i)*1.7,.09,v,'sine');chirp(t+.4,900*r(),1700*r(),.18,v*.9)}
- else if(kind=='rnd'){const m=Math.random()*3|0;
-  if(m==0){const b=Math.random()*3|0;for(let i=0;i<5;i++)blub(t+i*.09,pk(b+i),pk(b+i)*1.6,.085,v*1.1,'sine')}
-  else if(m==1){chirp(t,800*r(),1900*r(),.2,v);chirp(t+.26,1000*r(),2200*r(),.2,v)}
-  else{blub(t,pk(5),pk(5)*1.5,.06,v,'triangle');blub(t+.1,pk(7),pk(7)*1.4,.06,v,'triangle');blub(t+.22,pk(3),pk(3)*2,.14,v,'sine')}}
- else{for(let i=0;i<3;i++)blub(t+i*.1,pk(2+i*2),pk(2+i*2)*1.7,.09,v,'sine');chirp(t+.34,1000*r(),2000*r(),.16,v*.9)}}
+let ac=null,mst=null,wasHit=false,nextRnd=0;const CUS=[];
+function actx(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const g=ac.createGain(),c=ac.createDynamicsCompressor(),lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;g.gain.value=3.2;c.threshold.value=-12;c.knee.value=20;c.ratio.value=10;g.connect(lp).connect(c).connect(ac.destination);mst=g;loadCus()}if(ac.state=='suspended')ac.resume()}catch{}return ac}
+function blub(t0,f0,f1,dur,g){const a=ac,o=a.createOscillator(),e=a.createGain();o.type='sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.8);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.025);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(mst);o.start(t0);o.stop(t0+dur+.02)}
+function fishCall(kind){if(!cfg.snd)return;const a=actx();if(!a)return;const v=cfg.vol/100*.55,t=a.currentTime+.02,r=()=>.9+Math.random()*.2;
+ if(CUS.length){const src=a.createBufferSource(),g=a.createGain();src.buffer=CUS[Math.random()*CUS.length|0];g.gain.value=cfg.vol/100*(kind=='rnd'?1:.9);src.connect(g).connect(a.destination);src.start();return}
+ if(kind=='hi'){blub(t,320*r(),800*r(),.14,v);blub(t+.17,400*r(),1000*r(),.13,v*.85)}
+ else if(kind=='rnd'){blub(t,300*r(),760*r(),.15,Math.min(v*1.5,.9));blub(t+.19,380*r(),950*r(),.13,Math.min(v*1.3,.8))}
+ else{const n=2+(Math.random()*2|0);for(let i=0;i<n;i++)blub(t+i*.15,(290+i*55)*r(),(760+i*80)*r(),.13,v)}}
+/* ---------- 自訂叫聲（存在這台平板的 IndexedDB） ---------- */
+const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open('fktrk_snd',1);q.onupgradeneeded=()=>q.result.createObjectStore('s',{autoIncrement:true});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const idbOp=async(m,fn)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('s',m),st=t.objectStore('s'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+async function loadCus(){CUS.length=0;try{const all=await idbOp('readonly',st=>st.getAll());for(const buf of all||[]){try{CUS.push(await ac.decodeAudioData(buf.slice(0)))}catch{}}}catch{}showCus()}
+function showCus(){pill('fst',CUS.length?`自訂 ${CUS.length} 個`:'使用內建聲音',CUS.length?'ok':'')}
+async function addCus(buf){if(buf.byteLength>4e6){pill('fst','檔案太大（上限 4MB）','no');return}const a=actx();if(!a)return;try{await a.decodeAudioData(buf.slice(0))}catch{pill('fst','無法讀取這個聲音','no');return}
+ const all=(await idbOp('readonly',st=>st.getAll()))||[];if(all.length>=6){pill('fst','最多 6 個，請先清除','no');return}
+ await idbOp('readwrite',st=>st.add(buf));await loadCus();fishCall('tap')}
 const mask=new Map();let cal=false,calT0=0,calPrev=0;
 function endCal(){cal=false;let n=0;mask.forEach(v=>n+=v.size);pill('rst',n?`已記住 ${n} 個反光點`:'沒有偵測到反光',n?'ok':'');$('rcal').textContent='校正反光'}
 function track(now){
@@ -197,6 +203,12 @@ $('rclr').onclick=()=>{mask.clear();cal=false;$('rcal').textContent='校正反�
 $('fe').onchange=e=>{cfg.snd=e.target.checked;save();if(cfg.snd)fishCall('hi')};
 $('fv').oninput=e=>{cfg.vol=+e.target.value;save()};$('fv').onchange=()=>fishCall('hi');
 $('ft').onclick=()=>fishCall('tap');
+$('fsf').onchange=async e=>{for(const f of e.target.files)await addCus(await f.arrayBuffer());e.target.value=''};
+$('fclr').onclick=async()=>{await idbOp('readwrite',st=>st.clear());CUS.length=0;showCus()};
+let rec=null;$('frec').onclick=async()=>{if(rec){rec.stop();return}
+ try{const ms=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(ms),ch=[];rec=mr;mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=async()=>{rec=null;ms.getTracks().forEach(t=>t.stop());$('frec').textContent='錄音';await addCus(await new Blob(ch).arrayBuffer())};
+  mr.start();$('frec').textContent='停止錄音';pill('fst','錄音中…（最長 4 秒）','');setTimeout(()=>{if(rec===mr)mr.stop()},4000)}catch{pill('fst','無法使用麥克風','no')}};
 $('fe').checked=cfg.snd;$('fv').value=cfg.vol;
 document.addEventListener('pointerdown',()=>actx());
 $('tol').oninput=e=>{cfg.tol=+e.target.value;save()};
