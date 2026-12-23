@@ -59,6 +59,10 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--ac)}
   <div class="r"><label for="dim">影片亮度</label><input type="range" id="dim" min="20" max="100"></div>
   <div class="r"><label><input type="checkbox" id="vm" checked> 靜音</label><label><input type="checkbox" id="vl" checked> 循環</label><button class="b" id="fs">全螢幕</button></div>
 
+  <h2><i>♪</i>魚叫聲</h2>
+  <div class="r"><label><input type="checkbox" id="fe"> 開啟</label><label for="fv">音量</label><input type="range" id="fv" min="10" max="100"><button class="b" id="ft">叫一聲</button></div>
+  <p style="font-size:12px;opacity:.7;margin:2px 0 8px">紙魚被找到時會叫一聲，追蹤時每隔 6 到 14 秒偶爾冒泡。</p>
+
   <h2><i>2</i>鏡頭與紙魚</h2>
   <div class="r"><button class="b" id="go">開啟鏡頭</button><select id="cams" hidden aria-label="選擇鏡頭"></select><span class="pill" id="cst" role="status">尚未開始</span></div>
   <div class="r"><button class="b sel" id="mc">點紙魚選顏色</button><button class="b" id="mr">框出魚缸範圍</button></div>
@@ -81,7 +85,7 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--ac)}
 const $=id=>document.getElementById(id);
 const KEY='fk2ttrk',PW=320,PH=240;
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
-const cfg=Object.assign({color:null,rgb:null,tol:22,region:{x0:0,y0:0,x1:1,y1:1},flipX:null,flipY:false,dim:100,code:''},load()||{});
+const cfg=Object.assign({color:null,rgb:null,tol:22,region:{x0:0,y0:0,x1:1,y1:1},flipX:null,flipY:false,dim:100,snd:true,vol:60,code:''},load()||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 const bg=$('bg'),pv=$('pv'),pc=pv.getContext('2d',{willReadFrequently:true});
 const cam=document.createElement('video');cam.playsInline=true;cam.muted=true;
@@ -121,7 +125,15 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 
 /* ---------- 追蹤並傳送 ---------- */
 function send(o){try{if(conn&&conn.open)conn.send(o)}catch{}}
-let lastU=0,lastV=0,lastT=0;const mask=new Map();let cal=false,calT0=0,calPrev=0;
+let zA=0,lastU=0,lastV=0,lastT=0;/* ---------- 魚叫聲（WebAudio 合成泡泡聲） ---------- */
+let ac=null,wasHit=false,nextRnd=0;
+function actx(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume()}catch{}return ac}
+function blub(t0,f0,f1,dur,g){const a=ac,o=a.createOscillator(),e=a.createGain();o.type='sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur*.8);e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.012);e.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(e).connect(a.destination);o.start(t0);o.stop(t0+dur+.02)}
+function fishCall(kind){if(!cfg.snd)return;const a=actx();if(!a)return;const v=cfg.vol/100*.5,t=a.currentTime+.02,r=()=>.85+Math.random()*.4;
+ if(kind=='hi'){blub(t,380*r(),980*r(),.11,v);blub(t+.14,480*r(),1250*r(),.1,v*.8)}
+ else if(kind=='rnd'){blub(t,300*r(),820*r(),.12,Math.min(v*1.6,.9));blub(t+.15,380*r(),1000*r(),.1,Math.min(v*1.3,.8))}
+ else{const n=2+(Math.random()*2|0);for(let i=0;i<n;i++)blub(t+i*.13,(330+i*60)*r(),(900+i*90)*r(),.1,v)}}
+const mask=new Map();let cal=false,calT0=0,calPrev=0;
 function endCal(){cal=false;let n=0;mask.forEach(v=>n+=v.size);pill('rst',n?`已記住 ${n} 個反光點`:'沒有偵測到反光',n?'ok':'');$('rcal').textContent='校正反光'}
 function track(now){
  requestAnimationFrame(track);
@@ -140,7 +152,7 @@ function track(now){
    if(dh<=cfg.tol){const ci=(y>>3)*40+(x>>3);const sv=s*vv;if(cal){let M=mask.get(ci);if(!M)mask.set(ci,M=new Map());M.set(bk,Math.max(M.get(bk)||0,sv))}else if(mask.size){const M=mask.get(ci);if(M){const lim=Math.max(M.get(bk)||0,M.get(bk-1)||0,M.get(bk+1)||0);if(lim&&sv<=lim*1.12)continue}}PX.push(x);PY.push(y)}}
   if(PX.length>=8){const mid=a=>{const b=a.slice().sort((p,q)=>p-q);return b[b.length>>1]},mx=mid(PX),my=mid(PY),R=PW*.12;for(let k=0;k<PX.length;k++){if(Math.abs(PX[k]-mx)<=R&&Math.abs(PY[k]-my)<=R){sx+=PX[k];sy+=PY[k];n++}}}
   if(n>=8){
-   hit=true;cx=sx/n;cy=sy/n;
+   zA=zA?zA+(n-zA)*.25:n;hit=true;cx=sx/n;cy=sy/n;
    u=(cx/PW-G.x0)/(G.x1-G.x0);v=(cy/PH-G.y0)/(G.y1-G.y0);
    u=Math.min(Math.max(u,0),1);v=Math.min(Math.max(v,0),1);
    if(cfg.flipX)u=1-u;if(cfg.flipY)v=1-v}
@@ -148,7 +160,8 @@ function track(now){
    pill('rst','校正中…請先拿走紙魚',''); if(moving?(el>2000&&t<calPrev-.5)||el>180000:el>8000)endCal();calPrev=t}
   pill('cst',hit?'找到紙魚':'找不到紙魚',hit?'ok':'no');
   $('dot').classList.toggle('hit',hit);
-  if(hit){lastU=u;lastV=v;lastT=now}
+  if(!cal){if(hit&&!wasHit){fishCall('hi');nextRnd=now+6000+Math.random()*8000}else if(hit&&now>nextRnd){fishCall('rnd');nextRnd=now+6000+Math.random()*8000}wasHit=hit}
+  if(hit){lastU=u;lastV=v;lastT=now;}
   if(cal){}else if(!hit&&now-lastT<700&&lastT)send({hit:1,x:+lastU.toFixed(4),y:+lastV.toFixed(4)});else if(hit)send({hit:1,x:+u.toFixed(4),y:+v.toFixed(4)});
   else if(now-lastMiss>250){lastMiss=now;send({hit:0})}
  }
@@ -177,6 +190,11 @@ $('dim').oninput=e=>{cfg.dim=+e.target.value;applyDim();save()};
 const applyDim=()=>{bg.style.filter=cfg.dim<100?`brightness(${cfg.dim/100})`:''};$('dim').value=cfg.dim;applyDim();
 $('rcal').onclick=()=>{if(cal){endCal();return}if(!stream||!cfg.color){pill('rst','請先開鏡頭並選紙魚顏色','no');return}mask.clear();cal=true;calT0=performance.now();calPrev=bg.currentTime||0;$('rcal').textContent='停止校正'};
 $('rclr').onclick=()=>{mask.clear();cal=false;$('rcal').textContent='校正反光';pill('rst','已清除','')};
+$('fe').onchange=e=>{cfg.snd=e.target.checked;save();if(cfg.snd)fishCall('hi')};
+$('fv').oninput=e=>{cfg.vol=+e.target.value;save()};$('fv').onchange=()=>fishCall('hi');
+$('ft').onclick=()=>fishCall('tap');
+$('fe').checked=cfg.snd;$('fv').value=cfg.vol;
+document.addEventListener('pointerdown',()=>actx());
 $('tol').oninput=e=>{cfg.tol=+e.target.value;save()};
 $('fx').onchange=e=>{cfg.flipX=e.target.checked;save()};
 $('fy').onchange=e=>{cfg.flipY=e.target.checked;save()};
